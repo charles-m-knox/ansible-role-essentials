@@ -25,6 +25,7 @@
     selected_tags: "{{ ansible_run_tags | default([]) | difference(filewright_structural_tags) }}"
     skip_tags: "{{ ansible_skip_tags | default([]) | difference(filewright_structural_tags) }}"
     podman_unshare_user: "{{ ansible_user | default(omit) }}"
+    default_owner: "{{ ansible_user | default(omit) }}"
     max_parallel: "{{ filewright_max_parallel | default(omit) }}"
   become: true
   when:
