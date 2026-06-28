@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: MIT-0
+---
+# Throwaway live-validation playbook for the `filewright` files module (CP8).
+#
+# Everything is created under /tmp/filewright-test so it is safe to run on a
+# dev box. The role's files task runs as root (become: true), so `owner: root`
+# items and the `podman unshare` privilege drop are exercised for real.
+#
+# Suggested runs (from this tests/ directory):
+#
+#   # 1) Full apply, then prove idempotency (second run = 0 changed):
+#   ansible-playbook -i inventory test.yml
+#   ansible-playbook -i inventory test.yml          # changed=0 expected
+#
+#   # 2) Preview only - writes nothing, shows diffs:
+#   ansible-playbook -i inventory test.yml --tags files --check --diff
+#
+#   # 3) Push only the tagged subset (only the caddy item + its parent dir):
+#   ansible-playbook -i inventory test.yml --tags files,caddy
+#
+#   # 4) Clean up:
+#   rm -rf /tmp/filewright-test
+#
+# Verify afterwards, e.g.:
+#   cat /tmp/filewright-test/dir1/hello.conf
+#   readlink /tmp/filewright-test/link-to-hello
+#   cat /tmp/filewright-test/dir1/after-ran            # run_command_after proof
+#   stat -c '%u %g' /tmp/filewright-test/pvol          # host-mapped subuid (e.g. 100999)
+#   sudo -u "$USER" podman unshare stat -c '%u %g' /tmp/filewright-test/pvol  # -> 1000 1000
+
+- name: filewright live validation
+  hosts: localhost
+  gather_facts: true
+  vars:
+    fw_base: /tmp/filewright-test
+    files:
+      # Base directory - untagged, but re-included as a path parent when a
+      # tagged child below is pushed via --tags files,caddy.
+      - dest: "{{ fw_base }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+      # A nested directory (depends on the base via path inference).
+      - dest: "{{ fw_base }}/dir1"
+        state: directory
+        mode: "0755"
+
+      # A content file under dir1 (depends on dir1). Owned by root to exercise
+      # the root-run chown model.
+      - dest: "{{ fw_base }}/dir1/hello.conf"
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          hello = world
+          managed = filewright
+
+      # run_command_after fires immediately after THIS item's file op, before
+      # any dependent item. The marker file proves the command ran.
+      - dest: "{{ fw_base }}/dir1/marker.conf"
+        mode: "0644"
+        content: "marker\n"
+        run_command_after:
+          shell: "echo ran > {{ fw_base }}/dir1/after-ran"
+
+      # A symlink to the content file.
+      - dest: "{{ fw_base }}/link-to-hello"
+        state: link
+        src_link: "{{ fw_base }}/dir1/hello.conf"
+
+      # Tagged subset target. With `--tags files,caddy` only this item runs;
+      # its parent directory ({{ fw_base }}) is re-included automatically.
+      - dest: "{{ fw_base }}/caddy.conf"
+        owner: root
+        group: root
+        mode: "0644"
+        tags: [caddy]
+        content: |
+          :80 { respond "ok" }
+
+      # Rootless-Podman volume: owner/group/mode are IN-CONTAINER ids applied
+      # via `podman unshare` as the connection user. Host stat shows the mapped
+      # subuid; `podman unshare stat` shows 1000:1000. Second run is idempotent.
+      - dest: "{{ fw_base }}/pvol"
+        state: directory
+        podman_unshare: true
+        podman_unshare_user: "{{ lookup('env', 'USER') }}"
+        owner: "1000"
+        group: "1000"
+        mode: "0755"
+  roles:
+    - role: charles-m-knox.essentials

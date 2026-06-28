@@ -12,3 +12,21 @@ sysctl: []
 sysctl_extra: []
 
 files: []
+
+# --- filewright (files task) tunables ---------------------------------------
+# Tags that belong to the role/playbook structure rather than to individual
+# `files:` items. They are stripped from `--tags`/`--skip-tags` before being
+# handed to the filewright module, so `--tags files` means "all file items"
+# while `--tags files,caddy` means "only items tagged caddy". Add your own
+# play/role tags here if they collide with item tag names.
+filewright_structural_tags:
+  - all
+  - untagged
+  - tagged
+  - files
+  - base
+  - sysctl
+  - systemd-services
+# Cap the module's parallel worker threads. Omitted by default (the module
+# uses one worker per CPU). Set to an integer to limit it.
+filewright_max_parallel: null

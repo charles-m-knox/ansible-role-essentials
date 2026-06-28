@@ -1,73 +1,34 @@
 # SPDX-License-Identifier: MIT-0
 ---
 
-# This task requires that the state be set in order to work. Note that you can
-# technically define directories with this.
-- name: Create directories and/or modify files
-  ansible.builtin.file:
-    path: "{{ item.dest }}"
-    mode: "{{ item.mode | default(omit) }}"
-    owner: "{{ item.owner | default(omit) }}"
-    group: "{{ item.group | default(omit) }}"
-    state: "{{ item.state }}"
-    attributes: "{{ item.attributes | default(omit) }}"
-    force: "{{ item.force | default(omit) }}"
-    seuser: "{{ item.seuser | default(omit) }}"
-    serole: "{{ item.serole | default(omit) }}"
-    setype: "{{ item.setype | default(omit) }}"
-    selevel: "{{ item.selevel | default(omit) }}"
-    unsafe_writes: "{{ item.unsafe_writes | default(omit) }}"
-    recurse: "{{ item.recurse | default(omit) }}"
-    follow: "{{ item.follow | default(omit) }}"
-    modification_time: "{{ item.modification_time | default(omit) }}"
-    modification_time_format: "{{ item.modification_time_format | default(omit) }}"
-    access_time: "{{ item.access_time | default(omit) }}"
-    access_time_format: "{{ item.access_time_format | default(omit) }}"
-    src: "{{ item.src_link | default(omit) }}"
-  become: "{{ item.become | default(false) | bool }}"
-  no_log: "{{ item.no_log | default(false) | bool }}"
-  loop: "{{ files }}"
+# Manage every entry in `files:` with a single invocation of the `filewright`
+# binary module (library/filewright). It replaces the old three-task loop
+# (ansible.builtin.file -> ansible.builtin.template -> ansible.builtin.shell),
+# running independent items in parallel, applying each item's
+# `run_command_after` immediately after that item, and supporting
+# --check/--diff natively. See README.md ("Files and Directories") for the
+# item schema and migration notes.
+#
+# Tag model (gap #1 - per-item tags):
+#   The task itself is tagged `files`, so `--tags files` runs it. Per-item
+#   `tags:` are passed to the module via selected_tags/skip_tags, but the
+#   role's *structural* tags (files, base, ...) are stripped first via
+#   `difference`, so:
+#     ansible-playbook ...                 -> all items   (run_tags = ["all"])
+#     ansible-playbook ... --tags files    -> all items   (structural-only)
+#     ansible-playbook ... --tags files,caddy -> only items tagged `caddy`
+#     ansible-playbook ... --skip-tags files,dev -> all items except `dev`
+#   The structural tag list is `filewright_structural_tags` (see defaults).
+- name: Manage files and directories with filewright
+  filewright:
+    files: "{{ files }}"
+    selected_tags: "{{ ansible_run_tags | default([]) | difference(filewright_structural_tags) }}"
+    skip_tags: "{{ ansible_skip_tags | default([]) | difference(filewright_structural_tags) }}"
+    podman_unshare_user: "{{ ansible_user | default(omit) }}"
+    max_parallel: "{{ filewright_max_parallel | default(omit) }}"
+  become: true
   when:
     - files is defined
     - files | length > 0
-    - item is defined
-    - ('state' in item)
   tags:
     - files
-
-- name: Render files
-  ansible.builtin.template:
-    src: "{{ item.src | default('files/file.j2') }}"
-    dest: "{{ item.dest }}"
-    mode: "{{ item.mode | default(omit) }}"
-    owner: "{{ item.owner | default(omit) }}"
-    group: "{{ item.group | default(omit) }}"
-  become: "{{ item.become | default(false) | bool }}"
-  no_log: "{{ item.no_log | default(false) | bool }}"
-  loop: "{{ files }}"
-  when:
-    - files is defined
-    - files | length > 0
-    - item is defined
-    - item.content is defined
-    - ('state' in item and (item.state == "file" or item.state == "present")) or ('state' not in item)
-  tags:
-    - files
-
-- name: Run commmand after file was created  # noqa no-changed-when
-  ansible.builtin.shell:
-    cmd: "{{ item.run_command_after.shell }}"
-    executable: "{{ item.run_command_after.executable | default(omit) }}"
-    chdir: "{{ item.run_command_after.chdir | default(omit) }}"
-  become: "{{ item.run_command_after.become | default(false) | bool }}"
-  no_log: "{{ item.no_log | default(false) | bool }}"
-  loop: "{{ files }}"
-  when:
-    - files is defined
-    - files | length > 0
-    - item is defined
-    - "'run_command_after' in item"
-    - "'shell' in item.run_command_after"
-  tags:
-    - files
-    - files-run-after-commands
