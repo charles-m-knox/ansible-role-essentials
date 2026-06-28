@@ -147,19 +147,6 @@ content files, symlinks, `run_command_after`). A few fields changed:
   yet implemented and currently cause a clear failure if set (rather than being
   silently ignored). Open an issue if you need them.
 
-#### Building / refreshing the binary module
-
-`library/filewright` is a static `x86_64-unknown-linux-musl` binary built from
-the `filewright` crate in the monorepo. Rebuild and reinstall it with:
-
-```bash
-./scripts/build-filewright.sh
-# or, for ARM hosts:
-TARGET=aarch64-unknown-linux-musl ./scripts/build-filewright.sh
-```
-
-Set `FILEWRIGHT_MONOREPO` if the monorepo is not at `~/dev/monorepo`.
-
 ## Dependencies
 
 None at the moment.
