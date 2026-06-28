@@ -1,24 +1,6 @@
 # SPDX-License-Identifier: MIT-0
 ---
 
-# Manage every entry in `files:` with a single invocation of the `filewright`
-# binary module (library/filewright). It replaces the old three-task loop
-# (ansible.builtin.file -> ansible.builtin.template -> ansible.builtin.shell),
-# running independent items in parallel, applying each item's
-# `run_command_after` immediately after that item, and supporting
-# --check/--diff natively. See README.md ("Files and Directories") for the
-# item schema and migration notes.
-#
-# Tag model (gap #1 - per-item tags):
-#   The task itself is tagged `files`, so `--tags files` runs it. Per-item
-#   `tags:` are passed to the module via selected_tags/skip_tags, but the
-#   role's *structural* tags (files, base, ...) are stripped first via
-#   `difference`, so:
-#     ansible-playbook ...                 -> all items   (run_tags = ["all"])
-#     ansible-playbook ... --tags files    -> all items   (structural-only)
-#     ansible-playbook ... --tags files,caddy -> only items tagged `caddy`
-#     ansible-playbook ... --skip-tags files,dev -> all items except `dev`
-#   The structural tag list is `filewright_structural_tags` (see defaults).
 - name: Manage files and directories with filewright
   filewright:
     files: "{{ files }}"

@@ -8,7 +8,7 @@ Ansible role that configures essential system components, such as:
 
 ## Requirements
 
-There are no requirements for this, it should work out of the box with Ansible.
+There are no requirements for this, it should work out of the box with Ansible. However, you do need `git lfs` in order to run the `library/filewright` module. Only x86 musl targets are supported currently by this (rust) binary.
 
 ## Role Variables
 
