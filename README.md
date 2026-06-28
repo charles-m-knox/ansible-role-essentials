@@ -8,7 +8,7 @@ Ansible role that configures essential system components, such as:
 
 ## Requirements
 
-There are no requirements for this, it should work out of the box with Ansible. However, you do need `git lfs` in order to run the `library/filewright` module. Only x86 musl targets are supported currently by this (rust) binary.
+There are no requirements for this, it should work out of the box with Ansible. However, you do need `git lfs` in order to fetch the `library/filewright` module. That module is a self-extracting wrapper that embeds a static-musl `filewright` (rust) binary for each supported CPU architecture - `x86_64`, `aarch64`, and `armv7l` - and picks the right one for each host at runtime (via `uname -m`). It therefore needs `base64`, `gzip`, and `uname` on the managed host, which are present on essentially every Linux system.
 
 ## Role Variables
 
